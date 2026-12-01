@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>完整数据集病例推导 · full-test-50846</title>
+<style>
+body{font:15px/1.65 system-ui;max-width:1000px;margin:28px auto;padding:0 18px;color:#172236}
+h1{font-size:26px} h2{font-size:19px;margin-top:30px;border-left:4px solid #4c6ef5;padding-left:10px}
+table{border-collapse:collapse;width:100%;margin:10px 0} th,td{border:1px solid #d8dfee;padding:6px 10px;text-align:left}
+th{background:#f2f5fc} tr.win{background:#e7f7ec} code{background:#f2f5fc;padding:1px 5px;border-radius:4px}
+.hint{background:#fff8e6;border:1px solid #f2dc9a;padding:10px 14px;border-radius:8px}
+.cols{display:flex;gap:22px} .cols>div{flex:1}
+</style>
+<h1>完整 DDXPlus 数据集病例 · full-test-50846</h1>
+<p>来源：官方 <code>test.csv</code> 第 50847 行（不含表头的 0-based 索引 50846），
+属于 5 类呼吸道疾病之一，且未进入课程子集 <code>ddxplus.js</code> 的 1000 条测试病例。</p>
+<p>患者：105 岁，男。金标准：<b>肺炎（Pneumonia）</b>。
+课程 16 项特征中的阳性证据（6/16）：鼻塞/流涕、咳嗽、寒战、肌肉酸痛、食欲下降、吸烟。</p>
+<div class="hint"><b>分歧结果：</b>贝叶斯网络 Top-1 为 <b>流感</b>
+（91.91%，高置信度但判断错误），决策树预测 <b>肺炎</b>，
+与金标准一致。这是一个比课程病例 test-331 更极端的例子：错误后验高达九成。</div>
+
+<h2>1. 原始数据的鉴别诊断（数据集自带）</h2>
+<p>官方数据给出的前 8 个鉴别诊断里，肺炎只排第 5。说明这一例在临床上本身就处于交界处，
+不是靠单一症状就能定论的病例。</p>
+<table><thead><tr><th>候选疾病</th><th>数据集置信度</th></tr></thead><tbody><tr><th>URTI</th><td>13.06%</td></tr><tr><th>Influenza</th><td>11.83%</td></tr><tr><th>Possible NSTEMI / STEMI</th><td>11.80%</td></tr><tr><th>Bronchitis</th><td>10.95%</td></tr><tr><th>Pneumonia</th><td>10.89%</td></tr><tr><th>Tuberculosis</th><td>8.04%</td></tr><tr><th>Unstable angina</th><td>7.81%</td></tr><tr><th>Scombroid food poisoning</th><td>7.67%</td></tr></tbody></table>
+
+<h2>2. 似然比分解：流感 vs 肺炎</h2>
+<p>朴素贝叶斯把联合权重拆成 P(D) × ∏P(Eᵢ|D)。下表列出 16 项证据的对数似然比
+log(P(Eᵢ|flu)/P(Eᵢ|pneu))：正数支持流感，负数支持肺炎。</p>
+<table><thead><tr><th>证据</th><th>取值</th><th>P(·|flu)</th><th>P(·|pneu)</th><th>log 似然比</th></tr></thead>
+<tbody><tr><th>鼻塞/流涕</th><td>是</td><td>0.6708</td><td>0.4227</td><td>+0.462</td></tr><tr><th>咽痛</th><td>否</td><td>0.4688</td><td>0.9988</td><td>-0.756</td></tr><tr><th>咳嗽</th><td>是</td><td>0.8217</td><td>0.8130</td><td>+0.011</td></tr><tr><th>咳痰</th><td>否</td><td>0.9988</td><td>0.1397</td><td>+1.967</td></tr><tr><th>呼吸困难</th><td>否</td><td>0.9988</td><td>0.3067</td><td>+1.181</td></tr><tr><th>寒战</th><td>是</td><td>0.6521</td><td>0.6796</td><td>-0.041</td></tr><tr><th>多汗</th><td>否</td><td>0.3192</td><td>0.9988</td><td>-1.141</td></tr><tr><th>肌肉酸痛</th><td>是</td><td>0.7045</td><td>0.7394</td><td>-0.048</td></tr><tr><th>食欲下降</th><td>是</td><td>0.5898</td><td>0.6746</td><td>-0.134</td></tr><tr><th>乏力</th><td>否</td><td>0.2269</td><td>0.9988</td><td>-1.482</td></tr><tr><th>夜间加重</th><td>否</td><td>0.9988</td><td>0.4090</td><td>+0.893</td></tr><tr><th>喘鸣</th><td>否</td><td>0.9988</td><td>0.9988</td><td>+0.000</td></tr><tr><th>吸烟</th><td>是</td><td>0.7781</td><td>0.6372</td><td>+0.200</td></tr><tr><th>COPD 史</th><td>否</td><td>0.9988</td><td>0.2668</td><td>+1.320</td></tr><tr><th>二手烟</th><td>否</td><td>0.9988</td><td>0.9988</td><td>+0.000</td></tr><tr><th>接触史</th><td>否</td><td>0.9988</td><td>0.9988</td><td>+0.000</td></tr></tbody></table>
+
+<h2>3. 后验分布：手算与变量消元互验</h2>
+<p>对数权重经峰值平移后归一化，与 <code>infer()</code> 的 14 步变量消元结果逐项一致，Z = 0.000851267。</p>
+<table><thead><tr><th>疾病</th><th>先验</th><th>log 权重</th><th>手算后验</th><th>变量消元</th></tr></thead>
+<tbody><tr ><th>上呼吸道感染 (urti)</th><td>0.2000</td><td>-21.7349</td><td>0.0000%</td><td>0.0000%</td></tr><tr ><th>支气管炎 (bron)</th><td>0.2000</td><td>-29.4072</td><td>0.0000%</td><td>0.0000%</td></tr><tr ><th>肺炎 (pneu)</th><td>0.2000</td><td>-9.5834</td><td>8.0896%</td><td>8.0896%</td></tr><tr class=win><th>流感 (flu)</th><td>0.2000</td><td>-7.1531</td><td>91.9104%</td><td>91.9104%</td></tr><tr ><th>过敏性鼻窦炎 (sinu)</th><td>0.2000</td><td>-28.8846</td><td>0.0000%</td><td>0.0000%</td></tr></tbody></table>
+
+<h2>4. 决策树路径</h2>
+<p>树共 {'nodes': 17, 'leaves': 9, 'depth': 4} 个节点，最大深度 4、最小叶 8。本例沿以下路径到达叶子：</p>
+<ol><li>COPD 史 = 否</li><li>乏力 = 否</li><li>咽痛 = 否</li><li>肌肉酸痛 = 是</li></ol>
+<p>叶子多数类为 <b>肺炎</b>，叶内置信度 48.77%，
+覆盖 326 条训练病例。</p>
+
+<h2>5. 证据消融</h2>
+<p>逐个把阳性证据改成「未观测」（从证据字典中删去该键），重新做贝叶斯推理：</p>
+<table><thead><tr><th>隐藏的证据</th><th>新的 Top-1</th><th>其概率</th><th>flu</th><th>pneu</th></tr></thead>
+<tbody><tr><th>鼻塞/流涕</th><td>流感</td><td>87.74%</td><td>87.74%</td><td>12.26%</td></tr><tr><th>咳嗽</th><td>流感</td><td>91.83%</td><td>91.83%</td><td>8.17%</td></tr><tr><th>寒战</th><td>流感</td><td>92.19%</td><td>92.19%</td><td>7.79%</td></tr><tr><th>肌肉酸痛</th><td>流感</td><td>92.26%</td><td>92.26%</td><td>7.74%</td></tr><tr><th>食欲下降</th><td>流感</td><td>92.84%</td><td>92.84%</td><td>7.14%</td></tr><tr><th>吸烟</th><td>流感</td><td>90.30%</td><td>90.30%</td><td>9.70%</td></tr></tbody></table>
+<p>同时只改树的年龄输入、保持 16 项证据不变：</p>
+<table><thead><tr><th>年龄段</th><th>树的预测</th><th>叶内置信度</th><th>路径长度</th></tr></thead>
+<tbody><tr ><th>未成年</th><td>肺炎</td><td>48.77%</td><td>4</td></tr><tr ><th>18–39</th><td>肺炎</td><td>48.77%</td><td>4</td></tr><tr ><th>40–64</th><td>肺炎</td><td>48.77%</td><td>4</td></tr><tr class=win><th>65+</th><td>肺炎</td><td>48.77%</td><td>4</td></tr></tbody></table>
+
+<h2>6. 变量消元追踪（前 4 步）</h2>
+<p>同时隐藏「鼻塞/流涕」和「咳嗽」后，剩余 14 项证据进入消元。Z = 0.00161982，
+新后验 Top-1 = <b>流感</b>（87.63%）。</p>
+<table><thead><tr><th>消去变量</th><th>输入因子数</th><th>乘积行数</th><th>结果范围</th></tr></thead>
+<tbody></tbody></table>
+
+<h2>7. 结论</h2>
+<p>真正把概率推向流感的并不是全身症状：肌肉酸痛与食欲下降的 log 似然比分别只有
+-0.048 和 -0.134 bit，几乎不构成证据。
+决定性的是四条「未出现」的症状——咳痰＝否（+1.967 bit）、COPD 史＝否（+1.320 bit）、
+呼吸困难＝否（+1.181 bit）、夜间加重＝否（+0.893 bit）。
+朴素贝叶斯把这四个相关缺失当成相互独立的证据反复相乘，
+才得到 91.91% 的高置信度，方向恰好错了。</p>
+<p>决策树走的是另一条链：COPD 史＝否 → 乏力＝否 → 咽痛＝否 → 肌肉酸痛＝是，
+只问四个问题，恰好避开了咳痰、呼吸困难这些阴性证据，落到多数类为肺炎的叶子
+（叶内 48.77%，覆盖 326 条训练病例）。年龄消融显示换成其他年龄段
+预测仍是肺炎，说明起作用的是这条症状路径而不是年龄。</p>
+<p>消融实验也印证了这种顽固性：单独隐藏任何一个阳性证据，流感后验仍维持在
+87.7%～92.8%；即使同时隐藏鼻塞和咳嗽，
+流感仍占 87.63%。因为支撑它的是那些「没有出现」的症状，而不是被隐藏的阳性症状。</p>
+<p>树虽然在单案例上正确，整体准确率却低于贝叶斯网络（85.8% vs 97.8%），
+说明单案例的正确不能替代整体评估。这个病例提醒我们：高置信度不等于结论正确，
+知识表示方式（星形概率依赖 vs 分层规则路径）决定了推理会放大哪些证据，
+选择模型时必须结合数据特性和可解释性要求。</p>
+</body></html>

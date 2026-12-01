@@ -14,6 +14,7 @@ PAGES = [
     ("case331_full.html", "04_case331_full.png"),
     ("case331_hide.html", "05_case331_hide.png"),
     ("case_study_331.html", "06_case_study_331.png"),
+    ("full_case_study.html", "08_full_case_study.png"),
 ]
 
 with sync_playwright() as p:
