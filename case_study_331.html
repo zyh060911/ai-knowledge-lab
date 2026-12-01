@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>病例推导 · test-331</title>
+<style>
+body{font:15px/1.65 system-ui;max-width:980px;margin:28px auto;padding:0 18px;color:#172236}
+h1{font-size:26px} h2{font-size:19px;margin-top:30px;border-left:4px solid #4c6ef5;padding-left:10px}
+table{border-collapse:collapse;width:100%;margin:10px 0} th,td{border:1px solid #d8dfee;padding:6px 10px;text-align:left}
+th{background:#f2f5fc} tr.win{background:#e7f7ec} code{background:#f2f5fc;padding:1px 5px;border-radius:4px}
+.bar{height:14px;background:#4c6ef5;border-radius:3px;display:inline-block;vertical-align:middle}
+.hint{background:#fff8e6;border:1px solid #f2dc9a;padding:10px 14px;border-radius:8px}
+</style>
+<h1>病例 test-331 · 知识推导与对照</h1>
+<p>金标准：<b>上呼吸道感染</b> · 年龄 65+ · 性别 男</p>
+<p>阳性证据（5/16）：咽痛、咳嗽、多汗、肌肉酸痛、吸烟</p>
+<div class="hint">这是一个「分歧病例」：贝叶斯网络 Top-1 为 <b>流感</b>（51.88%），
+决策树预测 <b>上呼吸道感染</b>，金标准为 <b>上呼吸道感染</b>。树在此例中正确。</div>
+
+<h2>1. 先验与似然分解</h2>
+<p>朴素贝叶斯把联合权重分解为 P(D) × ∏P(Eᵢ|D)。下表逐项列出「流感 vs 上呼吸道感染」的对数似然比
+log(P(Eᵢ|flu)/P(Eᵢ|urti))：正数支持流感，负数支持上呼吸道感染。</p>
+<table><thead><tr><th>证据</th><th>取值</th><th>P(·|flu)</th><th>P(·|urti)</th><th>log 似然比</th></tr></thead>
+<tbody><tr><th>鼻塞/流涕</th><td>0</td><td>0.3292</td><td>0.1870</td><td>+0.565</td></tr><tr><th>咽痛</th><td>1</td><td>0.5312</td><td>0.7731</td><td>-0.375</td></tr><tr><th>咳嗽</th><td>1</td><td>0.8217</td><td>0.6708</td><td>+0.203</td></tr><tr><th>咳痰</th><td>0</td><td>0.9988</td><td>0.6172</td><td>+0.481</td></tr><tr><th>呼吸困难</th><td>0</td><td>0.9988</td><td>0.9988</td><td>+0.000</td></tr><tr><th>寒战</th><td>0</td><td>0.3479</td><td>0.9988</td><td>-1.055</td></tr><tr><th>多汗</th><td>1</td><td>0.6808</td><td>0.6359</td><td>+0.068</td></tr><tr><th>肌肉酸痛</th><td>1</td><td>0.7045</td><td>0.5948</td><td>+0.169</td></tr><tr><th>食欲下降</th><td>0</td><td>0.4102</td><td>0.9988</td><td>-0.890</td></tr><tr><th>乏力</th><td>0</td><td>0.2269</td><td>0.9988</td><td>-1.482</td></tr><tr><th>夜间加重</th><td>0</td><td>0.9988</td><td>0.9988</td><td>+0.000</td></tr><tr><th>喘鸣</th><td>0</td><td>0.9988</td><td>0.9988</td><td>+0.000</td></tr><tr><th>吸烟</th><td>1</td><td>0.7781</td><td>0.5673</td><td>+0.316</td></tr><tr><th>COPD 史</th><td>0</td><td>0.9988</td><td>0.9988</td><td>+0.000</td></tr><tr><th>二手烟</th><td>0</td><td>0.9988</td><td>0.3554</td><td>+1.033</td></tr><tr><th>接触史</th><td>0</td><td>0.9988</td><td>0.3529</td><td>+1.040</td></tr></tbody></table>
+
+<h2>2. 后验分布：手算与变量消元互验</h2>
+<p>对数权重峰值平移后归一化，和 <code>infer()</code> 的变量消元结果逐项一致。Z = 0.000663594。</p>
+<table><thead><tr><th>疾病</th><th>先验</th><th>log 权重</th><th>手算后验</th><th>变量消元</th></tr></thead>
+<tbody><tr ><th>上呼吸道感染 (urti)</th><td>0.2000</td><td>-8.0492</td><td>48.1246%</td><td>48.1246%</td></tr><tr ><th>支气管炎 (bron)</th><td>0.2000</td><td>-22.6110</td><td>0.0000%</td><td>0.0000%</td></tr><tr ><th>肺炎 (pneu)</th><td>0.2000</td><td>-24.1240</td><td>0.0000%</td><td>0.0000%</td></tr><tr class=win><th>流感 (flu)</th><td>0.2000</td><td>-7.9742</td><td>51.8754%</td><td>51.8754%</td></tr><tr ><th>过敏性鼻窦炎 (sinu)</th><td>0.2000</td><td>-30.8917</td><td>0.0000%</td><td>0.0000%</td></tr></tbody></table>
+
+<h2>3. 消融实验：哪条证据改变了结论</h2>
+<p>逐个把阳性证据改成「未观测」（不是「否」），重新推理。这体现了未知变量的处理方式：对其所有取值求和。</p>
+<table><thead><tr><th>隐藏的证据</th><th>新的 Top-1</th><th>Top-1 概率</th><th>P(flu)</th><th>P(urti)</th></tr></thead>
+<tbody><tr><th>咽痛</th><td>流感</td><td>61.07%</td><td>61.07%</td><td>38.93%</td></tr><tr><th>咳嗽</th><td>上呼吸道感染</td><td>53.19%</td><td>46.81%</td><td>53.19%</td></tr><tr><th>多汗</th><td>流感</td><td>50.16%</td><td>50.16%</td><td>49.82%</td></tr><tr><th>肌肉酸痛</th><td>上呼吸道感染</td><td>52.35%</td><td>47.64%</td><td>52.35%</td></tr><tr><th>吸烟</th><td>上呼吸道感染</td><td>55.99%</td><td>44.01%</td><td>55.99%</td></tr></tbody></table>
+
+<h2>4. 变量消元追踪</h2>
+<p>同时隐藏 <b>咽痛</b> 与 <b>咳嗽</b> 后，
+需要消去 2 个隐藏变量；Top-1 变为 流感（56.15%）。
+每一步只对包含该变量的因子做乘法与求和，避免展开完整联合表。</p>
+<table><thead><tr><th>步骤</th><th>消去变量</th><th>输入因子范围</th><th>乘积行数</th><th>结果范围</th></tr></thead>
+<tbody><tr><td>1</td><th>咽痛</th><td><code>[(&#x27;Disease&#x27;, &#x27;E_97&#x27;)]</code></td><td>10</td><td><code>(&#x27;Disease&#x27;,)</code></td></tr><tr><td>2</td><th>咳嗽</th><td><code>[(&#x27;Disease&#x27;, &#x27;E_201&#x27;)]</code></td><td>10</td><td><code>(&#x27;Disease&#x27;,)</code></td></tr></tbody></table>
+
+<h2>5. 决策树路径</h2>
+<p>预测 <b>上呼吸道感染</b>，叶内多数类占比 84.91%，到达该节点 729 条训练样本。</p>
+<ol><li>COPD 史 = 否</li><li>乏力 = 否</li><li>咽痛 = 是</li><li>寒战 = 否</li></ol>
+
+<h2>6. 结论</h2>
+<p>流感与 URTI 在鼻塞、咽痛、咳嗽上高度重叠。真正把概率推向流感的并非多汗与肌肉酸痛（log 比仅 +0.068 / +0.169 bit），
+而是"咳痰＝否、二手烟＝否、接触史＝否"这三条阴性证据——它们在 URTI 中更常见，分别贡献 +0.481 / +1.033 / +1.040 bit；
+反过来咽痛＝是、寒战＝否、食欲下降＝否、乏力＝否又强烈支持 URTI。两者相加后流感以 51.9% 对 48.1% 微弱领先。</p>
+<p>注意"否"是已观测不存在，不能当作"不知道"：消融实验显示，把咳嗽或肌肉酸痛改为未观测后，Top-1 立刻翻转为 URTI（53.2% / 52.3%）。
+朴素贝叶斯的条件独立假设把多条相关证据的似然直接相乘，容易放大这种微弱优势；决策树只沿 COPD 史、乏力、咽痛、寒战走一条路径，
+避开了这组相关证据，因而给出了与金标准一致的判断。分歧说明：概率模型的"高置信度"不等于结论正确，树的路径可解释但也可能因剪枝丢失信息。</p>
+<p style="color:#777">仅用于教学，不构成医疗建议或临床决策依据。</p>
+</html>
